@@ -2,7 +2,7 @@
 // screenshots (screenshots/) beside this file to /output, or to MAKEFUN_OUTPUT_DIR outside the
 // grader, and writes /output/dossier.json with make.fun's vendored library, unchanged.
 //   MAKEFUN_OUTPUT_DIR=out node main.ts
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -24,7 +24,9 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  console.log(`wordlathe: game/ and ${readdirSync(join(out, 'screenshots')).length} screenshots handed in, dossier ${Buffer.byteLength(dossier)} bytes`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(`dossier refused: ${err.message}`);

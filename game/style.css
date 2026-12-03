@@ -145,3 +145,4 @@ button:focus-visible, .card:focus-visible { outline: 3px solid var(--blue); outl
 .stat { font-size: 16px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.card.selected .ok, .card.selected .bad { color: #fff; }
