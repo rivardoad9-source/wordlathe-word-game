@@ -85,7 +85,14 @@ function trailHtml(level, bench) {
   }
   if (!bench.solved) items.push(`<li class="gap">⋮ ${level.par - bench.cardsUsed > 0 ? `par says ${level.par - bench.cardsUsed} more` : 'over par'}</li><li class="word goal">${up(level.target)}</li>`);
   else items[items.length - 1] = items.at(-1).replace('class="word"', 'class="word goal done"');
-  return `<aside class="panel trail"><h3>THE TRAIL</h3><ol>${items.join('')}</ol></aside>`;
+  let route = '';
+  if (!bench.solved) {
+    const left = level.hand.length - bench.cardsUsed;
+    route = bench.reachable()
+      ? `<div class="route ok">✓ Route open: ${up(level.target)} is reachable with the ${left} cards left.</div>`
+      : `<div class="route bad">✗ No route left to ${up(level.target)}. Undo with Z.</div>`;
+  }
+  return `<aside class="panel trail"><h3>THE TRAIL</h3><ol>${items.join('')}</ol>${route}</aside>`;
 }
 
 /** Which positions the selected card can be pointed at, and the class for them. */
@@ -125,9 +132,16 @@ function cardHtml(level, bench, i, selected) {
     out = real ? `<span class="ok">${real} way${real > 1 ? 's' : ''} to a word</span>` : '<span class="bad">no word from here</span>';
   }
   const rule = card.kind === 'add' ? `Weld ${up(card.letter)} into any gap.` : t.rule;
-  return `<button class="card ${selected ? 'selected' : ''} ${spentAt >= 0 ? 'spent' : ''}" data-act="card" data-at="${i}" ${spentAt >= 0 ? 'aria-disabled="true"' : ''}>
+  const dead = spentAt < 0 && !selected && out.includes('class="bad"');
+  return `<button class="card ${selected ? 'selected' : ''} ${spentAt >= 0 ? 'spent' : ''} ${dead ? 'dead' : ''}" data-act="card" data-at="${i}" ${spentAt >= 0 ? 'aria-disabled="true"' : ''}>
     <span class="top"><span class="name">${ICONS[card.kind]}${cardLabel(card)}</span><span class="key">${i + 1}</span></span>
     <span class="rule">${rule}</span><span class="out">${out}</span>${spentAt >= 0 ? `<span class="stamp">USED #${spentAt + 1}</span>` : ''}</button>`;
+}
+
+/** The bench log: the last tries, refused ones too, newest on top. */
+function logHtml(bench) {
+  const rows = bench.attempts.slice(-3).reverse().map((a) => `<li class="${a.ok ? 'ok' : 'bad'}"><span class="t">${a.label}</span><span class="w">${up(a.word)}</span><span>${a.ok ? '✓ a word, card spent' : `✗ ${a.reason.replace(/^\S+ is /, '')} · card kept`}</span></li>`);
+  return `<div class="log"><h3>BENCH LOG · ${bench.attempts.length} tries</h3><ol>${rows.join('') || '<li class="idle">Your tries land here, kept or refused.</li>'}</ol></div>`;
 }
 
 /** The bench: trail on the left, the word on its tiles, the rules on the right, the hand below. */
@@ -145,12 +159,16 @@ export function renderBench(s) {
     `<button class="btn" data-act="undo">${ICONS.undo} Undo <kbd>Z</kbd></button><button class="btn" data-act="hint">${ICONS.hint} Hint <kbd>H</kbd></button><button class="btn" data-act="restart">${ICONS.restart}<kbd>R</kbd></button><button class="btn" data-act="map">${ICONS.map}<kbd>M</kbd></button><button class="btn" data-act="help">? <kbd>F1</kbd></button>`);
   return `${bar}<section class="bench">${trailHtml(level, bench)}
     <div class="stage"><div class="target">TURN <span class="plate">${up(level.start)}</span> INTO <span class="plate">${up(level.target)}</span></div>
-      ${tilesHtml(bench.word, sel, card)}<div class="preview">${preview}</div>${fb}</div>
+      ${tilesHtml(bench.word, sel, card)}<div class="preview">${preview}</div>${fb}${logHtml(bench)}</div>
     <aside class="panel twist"><h3>THE TWIST</h3><p class="big">No typing. Tools only.</p>
       <p>Every card reshapes the whole word, and every stop must be a real word. Each card works once.</p>
       <div class="keys"><span class="key">1-7</span><span>pick a card</span><span class="key">← → ⏎</span><span>aim and use</span><span class="key">Z</span><span>undo</span><span class="key">H</span><span>hint</span></div>
       <div class="score"><div>${starRow(3)} par, no hint</div><div>${starRow(2)} par +1 or a hint</div><div>${starRow(1)} any finish</div></div></aside>
   </section><footer class="hand">${level.hand.map((_, i) => cardHtml(level, bench, i, sel?.card === i)).join('')}</footer>`;
+}
+
+function parChain(level) {
+  return [`<span class="w">${up(level.start)}</span>`, ...level.solution.map((st) => `<span class="t">${cardLabel(level.hand[st.card])}</span><span class="w">${up(st.word)}</span>`)].join('');
 }
 
 /** The finish card: stars, the route taken, cards against par. */
@@ -163,8 +181,8 @@ export function renderWin(s) {
   const next = last ? null : LEVELS[index + 1];
   const verdict = stars === 3 ? 'Clean work: par with no hint.' : bench.cardsUsed > level.par ? `Done, ${bench.cardsUsed - level.par} over par. Par is ${level.par}.` : 'At par, with a hint.';
   return `${topBar(`<span class="order">Order ${pad(index + 1)} done</span>`)}<section class="sheet"><div class="box">
-    <div class="row" style="justify-content:space-between"><div><h1 class="title-hero" style="font-size:64px">${up(level.target)}</h1><p class="lede">${verdict}${newBest ? ' New best.' : ''}</p></div><div class="big-stars">${starRow(stars)}</div></div>
-    <h2 class="sub">YOUR ROUTE</h2><div class="win-chain">${chain.join('')}</div>${next ? `<p class="lede">Next order: <b>${up(next.start)} → ${up(next.target)}</b>, par ${next.par}, ${next.hand.length} cards in hand.</p>` : '<p class="lede">That was the last order. Go back for 3 stars on all 24.</p>'}
+    <div class="row" style="justify-content:space-between"><div><h1 class="title-hero" style="font-size:64px">${up(level.target)}</h1><p class="tally">PAR ${level.par} · YOU ${bench.cardsUsed}</p><p class="lede">${verdict}${newBest ? ' New best.' : ''}</p></div><div class="big-stars">${starRow(stars)}</div></div>
+    <h2 class="sub">YOUR ROUTE</h2><div class="win-chain">${chain.join('')}</div><h2 class="sub">A PAR ROUTE (SOLVER)</h2><div class="win-chain par">${parChain(level)}</div>${next ? `<p class="lede">Next order: <b>${up(next.start)} → ${up(next.target)}</b>, par ${next.par}, ${next.hand.length} cards in hand.</p>` : '<p class="lede">That was the last order. Go back for 3 stars on all 24.</p>'}
     <div class="stats"><div class="stat"><b>${bench.cardsUsed}</b>cards used</div><div class="stat"><b>${level.par}</b>par</div><div class="stat"><b>${bench.hintsUsed}</b>hints</div><div class="stat"><b>${level.hand.length - bench.cardsUsed}</b>cards left unused</div></div>
     <div class="row">${last ? '' : `<button class="btn primary" data-act="next">Next order <kbd>Enter</kbd></button>`}<button class="btn" data-act="retry">${ICONS.restart} Retry for ${stars < 3 ? 'more stars' : 'fun'} <kbd>R</kbd></button><button class="btn" data-act="map">${ICONS.map} Orders <kbd>M</kbd></button></div>
   </div></section>`;

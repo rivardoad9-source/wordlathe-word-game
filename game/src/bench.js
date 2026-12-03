@@ -15,7 +15,14 @@ export class Bench {
   constructor(level) {
     this.level = level;
     this.steps = []; // { card, at, word }
+    this.attempts = []; // every try, refused ones too: { label, word, ok, reason }
     this.hintsUsed = 0;
+  }
+
+  /** Log a try for the bench log and hand the result back. */
+  note(card, result) {
+    this.attempts.push({ label: cardLabel(this.level.hand[card]), word: result.word, ok: result.ok, reason: result.reason ?? '' });
+    return result;
   }
 
   get word() {
@@ -51,6 +58,11 @@ export class Bench {
 
   /** Use a card. On success returns { ok, word }; on refusal { ok: false, word, reason } and nothing changes. */
   use(card, at = 0) {
+    const result = this.tryUse(card, at);
+    return this.solved && !result.ok ? result : this.note(card, result);
+  }
+
+  tryUse(card, at) {
     if (this.solved) return { ok: false, word: this.word, reason: 'This order is already finished.' };
     if (this.isSpent(card)) return { ok: false, word: this.word, reason: `${cardLabel(this.level.hand[card])} is already spent.` };
     const word = applyTool(this.word, this.level.hand[card], at);
@@ -67,6 +79,7 @@ export class Bench {
 
   restart() {
     this.steps = [];
+    this.attempts = [];
   }
 
   /** The next step of a shortest route from here, or null when the target is out of reach. */

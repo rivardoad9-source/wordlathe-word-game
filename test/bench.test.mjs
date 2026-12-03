@@ -56,6 +56,15 @@ test('hint names the next card of a shortest route from where the player stands'
   assert.equal(b.hintsUsed, 1);
 });
 
+test('every try is logged, refused ones included, newest last; restart clears the log', () => {
+  const b = new Bench(level);
+  b.use(2, 2);
+  b.use(0);
+  assert.deepEqual(b.attempts.map((a) => [a.label, a.word, a.ok]), [['ADD S', 'stsop', false], ['FLIP', 'pots', true]]);
+  b.restart();
+  assert.equal(b.attempts.length, 0);
+});
+
 test('stars: 3 at par without hints, 2 one over or with a hint, else 1', () => {
   assert.equal(starsFor(2, 2, 0), 3);
   assert.equal(starsFor(3, 2, 0), 2);
