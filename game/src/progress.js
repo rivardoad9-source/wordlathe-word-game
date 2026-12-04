@@ -1,5 +1,10 @@
-// Best stars per work order, kept in localStorage so the map remembers a player's bench.
-const KEY = 'wordlathe.progress.v1';
+// Best stars per work order, kept in localStorage, and what they open: workshops by stars earned,
+// orders one after another inside a workshop.
+const KEY = 'wordlathe.progress.v3';
+const PER_WORKSHOP = 15;
+
+/** Stars needed to open each of the eight workshops. */
+export const WORKSHOP_STARS = [0, 20, 45, 75, 110, 150, 195, 240];
 
 export function loadProgress(storage = globalThis.localStorage) {
   try {
@@ -25,11 +30,23 @@ export function recordStars(progress, index, stars) {
   return stars > old;
 }
 
-/** An order is open when it is the first or the one before it has been finished. */
-export function isUnlocked(progress, index) {
-  return index === 0 || (progress.stars[index - 1] ?? 0) > 0;
-}
-
 export function totalStars(progress) {
   return progress.stars.reduce((a, b) => a + (b ?? 0), 0);
+}
+
+/** Is workshop `wi` open? */
+export function workshopOpen(progress, wi) {
+  return totalStars(progress) >= WORKSHOP_STARS[wi];
+}
+
+/** Orders done in workshop `wi`, and the stars earned there. */
+export function workshopTally(progress, wi) {
+  const s = progress.stars.slice(wi * PER_WORKSHOP, (wi + 1) * PER_WORKSHOP);
+  return { done: s.filter((x) => x > 0).length, stars: s.reduce((a, b) => a + (b ?? 0), 0) };
+}
+
+/** An order is open when its workshop is, and it is the workshop's first or the one before is done. */
+export function isUnlocked(progress, index) {
+  if (!workshopOpen(progress, Math.floor(index / PER_WORKSHOP))) return false;
+  return index % PER_WORKSHOP === 0 || (progress.stars[index - 1] ?? 0) > 0;
 }

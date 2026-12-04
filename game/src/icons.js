@@ -1,9 +1,11 @@
-// Inline SVG drawings for the six tools and the stars, so nothing loads from outside game/.
+// Inline SVG drawings for the eight tools and the stars, so nothing loads from outside game/.
 const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
   flip: svg('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
   spin: svg('<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/>'),
+  shunt: svg('<path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/>'),
+  stamp: svg('<path d="M9 3h6v5l3 3v3H6v-3l3-3z"/><path d="M5 18h14v3H5z"/>'),
   cut: svg('<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8 8l12 9M8 16 20 7"/>'),
   add: svg('<path d="M12 4v16M4 12h16"/>'),
   swap: svg('<path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/>'),

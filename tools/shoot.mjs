@@ -15,7 +15,7 @@ const SHOTS = [
   ['1-bench.jpg', 'bench'],
   ['2-how-to-play.jpg', 'help'],
   ['3-order-done.jpg', 'win'],
-  ['4-orders.jpg', 'map'],
+  ['4-workshops.jpg', 'map'],
 ];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
 const browser = process.argv[2] ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';

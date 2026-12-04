@@ -1,9 +1,10 @@
 // Wordlathe's controller: which screen is up, the bench for the open order, the selected card and
 // cursor, and every key and click. view.js draws; bench.js holds the rules of one order.
-import { LEVELS } from './levels.js';
+import { LEVELS } from './workshops.js';
 import { Bench } from './bench.js';
 import { TOOLS, cardLabel, toolPositions } from './tools.js';
-import { loadProgress, saveProgress, recordStars, isUnlocked } from './progress.js';
+import { loadProgress, saveProgress, recordStars, isUnlocked, totalStars, WORKSHOP_STARS } from './progress.js';
+import { rankFor } from './ranks.js';
 import { renderBench, renderHelp, renderMap, renderTitle, renderWin } from './view.js';
 import { stageShot } from './shots.js';
 
@@ -18,6 +19,9 @@ const state = {
   sel: null, // { card, cursor }
   feedback: null,
   newBest: false,
+  rankUp: null, // the rank name a finish just earned
+  opened: null, // the workshop a finish just opened
+  mapWorkshop: 0,
   progress: loadProgress(),
 };
 
@@ -29,12 +33,13 @@ function openOrder(i) {
   state.index = i;
   state.bench = new Bench(LEVELS[i]);
   state.sel = null;
-  state.feedback = { kind: 'ok', text: `Order ${i + 1}: turn ${LEVELS[i].start.toUpperCase()} into ${LEVELS[i].target.toUpperCase()} in ${LEVELS[i].par} cards.` };
+  state.mapWorkshop = LEVELS[i].workshop;
+  state.feedback = { kind: 'ok', text: `Order ${LEVELS[i].slot + 1}: turn ${LEVELS[i].start.toUpperCase()} into ${LEVELS[i].target.toUpperCase()} in ${LEVELS[i].par} cards.` };
   state.screen = 'bench';
 }
 
 function firstOpenOrder() {
-  const i = LEVELS.findIndex((_, k) => !(state.progress.stars[k] > 0));
+  const i = LEVELS.findIndex((_, k) => isUnlocked(state.progress, k) && !(state.progress.stars[k] > 0));
   return i < 0 ? 0 : i;
 }
 
@@ -42,7 +47,7 @@ function draw(effect) {
   const s = { ...state, level: LEVELS[state.index], progress: state.progress };
   if (state.screen === 'title') app.innerHTML = renderTitle(state.progress);
   else if (state.screen === 'help') app.innerHTML = renderHelp();
-  else if (state.screen === 'map') app.innerHTML = renderMap(state.progress, state.index);
+  else if (state.screen === 'map') app.innerHTML = renderMap(state.progress, state.mapWorkshop, state.index);
   else if (state.screen === 'win') app.innerHTML = renderWin(s);
   else app.innerHTML = renderBench(s);
   if (effect) document.getElementById(effect.id)?.classList.add(effect.cls);
@@ -81,7 +86,9 @@ function useCard(i, at) {
   }
   state.sel = null;
   if (b.solved) {
+    const before = totalStars(state.progress);
     state.newBest = recordStars(state.progress, state.index, b.stars());
+    noteGains(before);
     saveProgress(state.progress);
     state.screen = 'win';
     say(`Solved in ${b.cardsUsed} cards. ${b.stars()} stars.`);
@@ -91,6 +98,14 @@ function useCard(i, at) {
   else state.feedback = { kind: 'ok', text: `${cardLabel(card)} made ${r.word.toUpperCase()}. ✓` };
   say(state.feedback.text);
   draw({ id: 'tiles', cls: 'pop' });
+}
+
+/** After a finish: did the stars earn a new rank, or open the next workshop? */
+function noteGains(before) {
+  const after = totalStars(state.progress);
+  state.rankUp = rankFor(after).name !== rankFor(before).name ? rankFor(after).name : null;
+  const w = WORKSHOP_STARS.findIndex((need) => before < need && after >= need);
+  state.opened = w < 0 ? null : w;
 }
 
 function moveCursor(d) {
@@ -140,6 +155,9 @@ function act(name, at) {
     case 'back':
       state.screen = state.back === 'bench' && !state.bench ? 'title' : state.back;
       return draw();
+    case 'workshop':
+      state.mapWorkshop = at;
+      return draw();
     case 'order':
       if (isUnlocked(state.progress, at)) openOrder(at);
       return draw();
@@ -154,7 +172,8 @@ function act(name, at) {
       openOrder(state.index);
       return draw();
     case 'next':
-      openOrder(Math.min(state.index + 1, LEVELS.length - 1));
+      if (isUnlocked(state.progress, state.index + 1)) openOrder(Math.min(state.index + 1, LEVELS.length - 1));
+      else go('map');
       return draw();
     default:
   }
@@ -181,6 +200,11 @@ window.addEventListener('keydown', (e) => {
   if (state.screen === 'title') {
     if (k === 'Enter') act('play');
     return;
+  }
+  if (state.screen === 'map' && (k === 'ArrowUp' || k === 'ArrowDown')) {
+    state.mapWorkshop = (state.mapWorkshop + (k === 'ArrowUp' ? 7 : 1)) % 8;
+    e.preventDefault();
+    return draw();
   }
   if (state.screen === 'help' || state.screen === 'map') {
     if (k === 'Escape' || (k === 'Enter' && state.screen === 'help')) act('back');

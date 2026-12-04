@@ -1,10 +1,12 @@
-// Every screen as an HTML string: title, how-to-play, the order map, the bench and the finish card.
+// Every screen as an HTML string: title, how-to-play, the workshop map, the bench and the finish card.
 // main.js owns the state and calls these; elements carry data-act / data-at for its click handler.
 import { TOOLS, cardLabel, toolResults } from './tools.js';
 import { ICONS, starRow } from './icons.js';
 import { isWord } from './dictionary.js';
-import { isUnlocked, totalStars } from './progress.js';
-import { LEVELS } from './levels.js';
+import { totalStars } from './progress.js';
+import { LEVELS, WORKSHOPS } from './workshops.js';
+import { rankBadge, shopPanel, renderMapBody } from './shop.js';
+import { rankFor } from './ranks.js';
 
 const up = (w) => (w ?? '').toUpperCase();
 const pad = (n) => String(n).padStart(2, '0');
@@ -13,13 +15,15 @@ function topBar(title, extra = '') {
   return `<header class="bar"><div class="logo"><span class="cog">W</span>WORDLATHE</div>${title}<span class="spacer"></span>${extra}</header>`;
 }
 
-/** The six tools with a worked example each: used on the title and how-to screens. */
+/** The eight tools with a worked example each: used on the title and how-to screens. */
 function toolTable() {
   const rows = [
     ['flip', 'FLIP', 'stop → pots'],
     ['spin', 'SPIN', 'ate → tea'],
+    ['shunt', 'SHUNT', 'tea → ate'],
     ['cut', 'CUT', 'plane → lane'],
     ['add', 'ADD S', 'pot → spot'],
+    ['stamp', 'STAMP H', 'cat → hat'],
     ['swap', 'SWAP', 'form → from'],
     ['vowel', 'TURN', 'bat → bet'],
   ];
@@ -34,8 +38,8 @@ export function renderTitle(progress) {
     <div class="demo"><span class="w s">STOP</span><span class="t">FLIP</span><span class="w">POTS</span><span class="t">ADD S</span><span class="w">SPOTS</span></div>
     <div class="help-grid"><div><h2>THE BENCH</h2><ol>
       <li>Read the target word.</li><li>Pick a tool card (number keys).</li><li>Point it at a letter or a gap.</li><li>Reach the target. Fewer cards, more stars.</li></ol></div>
-      <div><h2>SIX TOOLS</h2>${toolTable()}</div>
-      <div><h2>YOUR BENCH</h2><p class="lede" style="font-size:18px">${done} of ${LEVELS.length} orders done · ${totalStars(progress)} ★</p>
+      <div><h2>EIGHT TOOLS</h2>${toolTable()}</div>
+      <div><h2>YOUR BENCH</h2><p class="lede" style="font-size:18px">${done} of ${LEVELS.length} orders done in 8 workshops</p>${rankBadge(progress)}
       <div class="row"><button class="btn primary" data-act="play">${ICONS.add} Start work <kbd>Enter</kbd></button><button class="btn" data-act="map">${ICONS.map} Orders</button></div></div>
     </div></div></section>`;
 }
@@ -51,10 +55,11 @@ export function renderHelp() {
       <li>Each card works once. You need not use them all.</li>
       <li>A tool that makes a non-word is refused and the card stays in your hand.</li>
       <li>If no route is left with the cards you hold, the bench tells you. Undo and try again.</li>
-      <li>Par is the fewest cards that can do it. Hit par with no hint for 3 stars.</li></ol></div>
-    <div><h2>THE SIX TOOLS</h2>${toolTable()}</div>
+      <li>Par is the fewest cards that can do it. Hit par with no hint for 3 stars.</li>
+      <li>120 orders in 8 workshops. Stars open new workshops and raise your rank, Sweeper to Master of the Lathe.</li></ol></div>
+    <div><h2>THE EIGHT TOOLS</h2>${toolTable()}</div>
     <div><h2>CONTROLS</h2><div class="keys">
-      <span class="key">1-7</span><span>pick a card (or click it)</span>
+      <span class="key">1-9</span><span>pick a card (or click it)</span>
       <span class="key">← →</span><span>move along the word</span>
       <span class="key">Enter</span><span>use the card there (or click)</span>
       <span class="key">Z</span><span>undo the last card</span>
@@ -65,16 +70,9 @@ export function renderHelp() {
   </div></div></section>`;
 }
 
-export function renderMap(progress, current) {
-  const cells = LEVELS.map((lv, i) => {
-    const open = isUnlocked(progress, i);
-    const stars = progress.stars[i] ?? 0;
-    const cls = !open ? 'locked' : stars > 0 ? 'done' : i === current ? 'next' : '';
-    const words = open ? `${up(lv.start)} → ${up(lv.target)}` : 'LOCKED';
-    return `<button class="order-btn ${cls}" data-act="order" data-at="${i}" ${open ? '' : 'disabled'}><span class="n">ORDER ${pad(i + 1)} · PAR ${lv.par}</span><span class="ww">${words}</span>${starRow(stars)}</button>`;
-  }).join('');
-  return `${topBar('<span class="order">Work orders</span>', `<span class="chip">${totalStars(progress)} / ${LEVELS.length * 3} ★</span><button class="btn" data-act="back">Back <kbd>Esc</kbd></button>`)}
-  <section class="sheet"><div class="box"><p class="lede" style="margin:0">24 orders, par 2 to 5 cards. Finish an order to open the next.</p><div class="map-grid">${cells}</div></div></section>`;
+export function renderMap(progress, wi, current) {
+  return `${topBar('<span class="order">Workshops</span>', `<span class="chip">${totalStars(progress)} / ${LEVELS.length * 3} ★</span><span class="chip">${rankFor(totalStars(progress)).name}</span><button class="btn" data-act="back">Back <kbd>Esc</kbd></button>`)}
+  <section class="sheet map">${renderMapBody(progress, wi, current)}</section>`;
 }
 
 function trailHtml(level, bench) {
@@ -115,7 +113,7 @@ function tilesHtml(word, sel, card) {
     html += `<span class="tile ${pick ? 'pickable' : ''} ${pick || mode === 'pair' ? (cur ? 'cursor' : '') : ''}" ${pick ? `data-act="at" data-at="${i}"` : mode === 'pair' && i > 0 ? `data-act="at" data-at="${i - 1}"` : ''}>${ch}</span>`;
   });
   html += slot(letters.length);
-  return `<div class="tiles" id="tiles">${html}</div>`;
+  return `<div class="tiles len-${Math.min(letters.length, 8)}" id="tiles">${html}</div>`;
 }
 
 function cardHtml(level, bench, i, selected) {
@@ -155,15 +153,13 @@ export function renderBench(s) {
   } else if (!bench.solved) preview = `<span style="color:var(--ink-2)">Pick a tool card below</span>`;
   const fb = feedback ? `<div class="feedback ${feedback.kind}" id="feedback">${feedback.text}</div>` : '<div class="feedback"></div>';
   const best = progress.stars[index] ?? 0;
-  const bar = topBar(`<span class="order">Order ${pad(index + 1)} / ${LEVELS.length}</span><span class="chip">Par ${level.par}</span><span class="chip">Cards used ${bench.cardsUsed}</span>${best ? `<span class="chip">Best ${starRow(best)}</span>` : ''}`,
+  const ws = WORKSHOPS[level.workshop];
+  const bar = topBar(`<span class="order">${ws.name} · Order ${pad(level.slot + 1)}/15</span><span class="chip">Par ${level.par}</span><span class="chip">Used ${bench.cardsUsed}</span>${best ? `<span class="chip" title="best">${starRow(best)}</span>` : ''}`,
     `<button class="btn" data-act="undo">${ICONS.undo} Undo <kbd>Z</kbd></button><button class="btn" data-act="hint">${ICONS.hint} Hint <kbd>H</kbd></button><button class="btn" data-act="restart">${ICONS.restart}<kbd>R</kbd></button><button class="btn" data-act="map">${ICONS.map}<kbd>M</kbd></button><button class="btn" data-act="help">? <kbd>F1</kbd></button>`);
   return `${bar}<section class="bench">${trailHtml(level, bench)}
     <div class="stage"><div class="target">TURN <span class="plate">${up(level.start)}</span> INTO <span class="plate">${up(level.target)}</span></div>
       ${tilesHtml(bench.word, sel, card)}<div class="preview">${preview}</div>${fb}${logHtml(bench)}</div>
-    <aside class="panel twist"><h3>THE TWIST</h3><p class="big">No typing. Tools only.</p>
-      <p>Every card reshapes the whole word, and every stop must be a real word. Each card works once.</p>
-      <div class="keys"><span class="key">1-7</span><span>pick a card</span><span class="key">← → ⏎</span><span>aim and use</span><span class="key">Z</span><span>undo</span><span class="key">H</span><span>hint</span></div>
-      <div class="score"><div>${starRow(3)} par, no hint</div><div>${starRow(2)} par +1 or a hint</div><div>${starRow(1)} any finish</div></div></aside>
+    ${shopPanel(progress, level.workshop)}
   </section><footer class="hand">${level.hand.map((_, i) => cardHtml(level, bench, i, sel?.card === i)).join('')}</footer>`;
 }
 
@@ -173,17 +169,18 @@ function parChain(level) {
 
 /** The finish card: stars, the route taken, cards against par. */
 export function renderWin(s) {
-  const { level, bench, index, newBest } = s;
+  const { level, bench, index, newBest, progress, rankUp, opened } = s;
   const stars = bench.stars();
   const chain = [`<span class="w">${up(level.start)}</span>`];
   for (const st of bench.steps) chain.push(`<span class="t">${cardLabel(level.hand[st.card])}</span><span class="w">${up(st.word)}</span>`);
   const last = index === LEVELS.length - 1;
   const next = last ? null : LEVELS[index + 1];
   const verdict = stars === 3 ? 'Clean work: par with no hint.' : bench.cardsUsed > level.par ? `Done, ${bench.cardsUsed - level.par} over par. Par is ${level.par}.` : 'At par, with a hint.';
-  return `${topBar(`<span class="order">Order ${pad(index + 1)} done</span>`)}<section class="sheet"><div class="box">
-    <div class="row" style="justify-content:space-between"><div><h1 class="title-hero" style="font-size:64px">${up(level.target)}</h1><p class="tally">PAR ${level.par} · YOU ${bench.cardsUsed}</p><p class="lede">${verdict}${newBest ? ' New best.' : ''}</p></div><div class="big-stars">${starRow(stars)}</div></div>
-    <h2 class="sub">YOUR ROUTE</h2><div class="win-chain">${chain.join('')}</div><h2 class="sub">A PAR ROUTE (SOLVER)</h2><div class="win-chain par">${parChain(level)}</div>${next ? `<p class="lede">Next order: <b>${up(next.start)} → ${up(next.target)}</b>, par ${next.par}, ${next.hand.length} cards in hand.</p>` : '<p class="lede">That was the last order. Go back for 3 stars on all 24.</p>'}
-    <div class="stats"><div class="stat"><b>${bench.cardsUsed}</b>cards used</div><div class="stat"><b>${level.par}</b>par</div><div class="stat"><b>${bench.hintsUsed}</b>hints</div><div class="stat"><b>${level.hand.length - bench.cardsUsed}</b>cards left unused</div></div>
+  return `${topBar(`<span class="order">${WORKSHOPS[level.workshop].name} · Order ${pad(level.slot + 1)} done</span>`)}<section class="sheet"><div class="box win">
+    <div class="row" style="justify-content:space-between"><div><h1 class="title-hero">${up(level.target)}</h1><p class="tally">PAR ${level.par} · YOU ${bench.cardsUsed}</p><p class="lede">${verdict}${newBest ? ' New best.' : ''}</p></div><div class="big-stars">${starRow(stars)}</div></div>
+    <h2 class="sub">YOUR ROUTE</h2><div class="win-chain">${chain.join('')}</div><h2 class="sub">A PAR ROUTE (SOLVER)</h2><div class="win-chain par">${parChain(level)}</div>${next ? `<p class="lede">Next order: <b>${up(next.start)} → ${up(next.target)}</b>, par ${next.par}, ${next.hand.length} cards in hand.</p>` : '<p class="lede">That was the last order. Go back for 3 stars on all 120.</p>'}
+
+    <div class="win-row"><div class="win-shop">${rankBadge(progress)}${rankUp ? `<div class="news up">Promoted: <b>${rankUp}</b></div>` : ''}${opened != null ? `<div class="news open">Workshop ${opened + 1} open: <b>${WORKSHOPS[opened].name}</b></div>` : ''}</div><div class="stats"><div class="stat"><b>${bench.cardsUsed}</b>cards used</div><div class="stat"><b>${level.par}</b>par</div><div class="stat"><b>${bench.hintsUsed}</b>hints</div><div class="stat"><b>${level.hand.length - bench.cardsUsed}</b>unused</div></div></div>
     <div class="row">${last ? '' : `<button class="btn primary" data-act="next">Next order <kbd>Enter</kbd></button>`}<button class="btn" data-act="retry">${ICONS.restart} Retry for ${stars < 3 ? 'more stars' : 'fun'} <kbd>R</kbd></button><button class="btn" data-act="map">${ICONS.map} Orders <kbd>M</kbd></button></div>
   </div></section>`;
 }

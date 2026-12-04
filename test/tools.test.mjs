@@ -48,3 +48,23 @@ test('every tool has a name, a one-line rule and says whether it needs a positio
     assert.equal(typeof t.picks, 'string');
   }
 });
+
+test('STAMP prints its letter over the chosen letter', () => {
+  assert.equal(applyTool('cat', { kind: 'stamp', letter: 'h' }, 0), 'hat');
+  assert.equal(applyTool('cat', { kind: 'stamp', letter: 'r' }, 2), 'car');
+});
+
+test('SHUNT moves the last letter to the front', () => {
+  assert.equal(applyTool('tea', { kind: 'shunt' }), 'ate');
+  assert.equal(applyTool('a', { kind: 'shunt' }), null);
+});
+
+test('there are eight tools, each in its own file with a name and a rule', () => {
+  assert.deepEqual(Object.keys(TOOLS).sort(), ['add', 'cut', 'flip', 'shunt', 'spin', 'stamp', 'swap', 'vowel']);
+  for (const t of Object.values(TOOLS)) assert.ok(t.name && t.rule && typeof t.apply === 'function');
+});
+
+test('STAMP card label carries its letter, as STAMP H', async () => {
+  const { cardLabel } = await import('../game/src/tools.js');
+  assert.equal(cardLabel({ kind: 'stamp', letter: 'h' }), 'STAMP H');
+});
