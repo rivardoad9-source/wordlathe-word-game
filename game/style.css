@@ -273,3 +273,8 @@ button.wline:disabled { cursor: not-allowed; }
 .tiles.len-6 .tile { width: 80px; }
 .tiles.len-6 .tile { width: 76px; } .tiles.len-6 .slot { width: 14px; }
 .rank-next .tot { font-weight: 800; color: var(--amber-ink); }
+.twist-line { font-size: 15px; font-weight: 800; border: 2px solid var(--amber-ink); }
+.card.spent { opacity: .55; }
+.card.spent .stamp { color: var(--ink); opacity: 1; }
+.card .out .bad, .card .out.bad { color: #991b1b; }
+.card.dead { filter: saturate(.35); }

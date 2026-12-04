@@ -78,7 +78,7 @@ await send('Page.enable', {}, sessionId);
 await mkdir(join(root, 'screenshots'), { recursive: true });
 for (const [name, scene] of SHOTS) {
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?shot=${scene}` }, sessionId);
-  await new Promise((r) => setTimeout(r, 900));
+  await new Promise((r) => setTimeout(r, 1500));
   const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }, sessionId);
   const bytes = Buffer.from(shot.result.data, 'base64');
   await writeFile(join(root, 'screenshots', name), bytes);
