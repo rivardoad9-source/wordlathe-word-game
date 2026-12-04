@@ -272,3 +272,4 @@ button.wline:disabled { cursor: not-allowed; }
 .shop, .trail { min-width: 0; overflow-x: hidden; }
 .tiles.len-6 .tile { width: 80px; }
 .tiles.len-6 .tile { width: 76px; } .tiles.len-6 .slot { width: 14px; }
+.rank-next .tot { font-weight: 800; color: var(--amber-ink); }

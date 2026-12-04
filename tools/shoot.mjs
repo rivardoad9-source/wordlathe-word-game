@@ -37,6 +37,7 @@ const port = server.address().port;
 
 const profile = await mkdtemp(join(tmpdir(), 'wordlathe-shot-'));
 const proc = spawn(browser, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+// The DevTools address: printed on stderr by most builds, else written to DevToolsActivePort.
 const wsUrl = await new Promise((ok) => {
   let buf = '';
   proc.stderr.on('data', (d) => {
@@ -44,6 +45,13 @@ const wsUrl = await new Promise((ok) => {
     const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
     if (m) ok(m[1]);
   });
+  const poll = setInterval(async () => {
+    try {
+      const [p, path] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).trim().split(/\r?\n/);
+      clearInterval(poll);
+      ok(`ws://127.0.0.1:${p}${path}`);
+    } catch { /* not written yet */ }
+  }, 200);
 });
 
 const ws = new WebSocket(wsUrl);

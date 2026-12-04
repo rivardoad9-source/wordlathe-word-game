@@ -17,9 +17,9 @@ export function rankBadge(progress) {
   const from = r.stars;
   const to = n ? n.rank.stars : from;
   const pct = n ? Math.round(((stars - from) / (to - from)) * 100) : 100;
-  return `<div class="rank"><div class="rank-top"><span class="rung">${r.level}/${RANKS.length}</span><b>${r.name}</b><span class="tot">${stars} / ${LEVELS.length * 3} ★</span></div>
+  return `<div class="rank"><div class="rank-top"><span class="rung">${r.level}/${RANKS.length}</span><b>${r.name}</b></div>
     <div class="meter"><span style="width:${pct}%"></span></div>
-    <div class="rank-next">${n ? `${n.need} ★ to <b>${n.rank.name}</b>` : 'Top of the ladder'}</div></div>`;
+    <div class="rank-next"><span class="tot">${stars} / ${LEVELS.length * 3} ★</span> · ${n ? `${n.need} ★ to <b>${n.rank.name}</b>` : 'top of the ladder'}</div></div>`;
 }
 
 /** One workshop's line: number, name, orders done out of 15 as a bar, or the stars that open it. */
@@ -36,7 +36,7 @@ function workshopLine(progress, wi, current, act = '') {
 
 /** The bench's right-hand panel: rank, then the eight workshops with the open one marked. */
 export function shopPanel(progress, current) {
-  return `<aside class="panel shop"><h3>THE SHOP</h3>${rankBadge(progress)}
+  return `<aside class="panel shop"><h3>THE SHOP · 120 ORDERS</h3>${rankBadge(progress)}
     <div class="wlist">${WORKSHOPS.map((_, wi) => workshopLine(progress, wi, current)).join('')}</div>
     <p class="twist-line">No typing. Tools only: every stop must be a real word.</p></aside>`;
 }
